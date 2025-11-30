@@ -1,0 +1,14 @@
+/build/
+/CMakeFiles/
+/CMakeCache.txt
+/Makefile
+cmake_install.cmake
+CTestTestfile.cmake
+
+*.o
+*.a
+*.so
+*.dll
+*.exe
+
+.vscode/
