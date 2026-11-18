@@ -2,13 +2,39 @@
 #include <string.h>
 
 #include "zycrypt.h"
-#include "zycrypt_aes_gcm.h"
-
-#include "../src/internal/zyc_gcm.h"
-#include "../include/zycrypt_core.h"
 
 int main(void) {
-    /* Simple fixed key and nonce for testing */
+    /* NIST SP 800-38D: AES-256-GCM with empty plaintext and AAD. */
+    {
+        const uint8_t key[32] = {0};
+        const uint8_t nonce[12] = {0};
+        const uint8_t expected_tag[16] = {
+            0x53, 0x0f, 0x8a, 0xfb, 0xc7, 0x45, 0x36, 0xb9,
+            0xa9, 0x63, 0xb4, 0xf1, 0xc4, 0xcb, 0x73, 0x8b
+        };
+        uint8_t tag[16];
+
+        int rc = zyc_aes256_gcm_encrypt(
+            key,
+            nonce, sizeof(nonce),
+            NULL, 0,
+            NULL, 0,
+            NULL,
+            tag
+        );
+
+        if (rc != ZYC_OK) {
+            printf("NIST GCM vector encrypt failed: rc=%d\n", rc);
+            return 1;
+        }
+
+        if (memcmp(tag, expected_tag, sizeof(tag)) != 0) {
+            printf("NIST GCM vector tag mismatch.\n");
+            return 1;
+        }
+    }
+
+    /* Fixed round-trip test with AAD and plaintext. */
     uint8_t key[32] = {
         0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,
         0x08,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f,

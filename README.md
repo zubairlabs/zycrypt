@@ -1,148 +1,119 @@
-# ZyCrypt  
-### A Minimal, Fast, Modern AES-256-GCM Cryptography Library in C
+# ZyCrypt
 
-ZyCrypt is a lightweight, dependency-free cryptography library written in C, providing a clean and secure implementation of:
+Minimal AES-256-GCM cryptography library in C.
 
-- **AES-256 Block Cipher (ECB — internal only)**
-- **AES-256-CTR Mode**
-- **AES-256-GCM (AEAD)** — authenticated encryption with additional data
-- **Secure Wipe & OS-Random Utilities**
+ZyCrypt is a lightweight, dependency-free cryptography library written in C, providing a focused, auditable implementation of:
 
-The goal of ZyCrypt is to offer a **small, auditable, high-performance crypto core** suitable for embedded devices, security tools, and high-performance applications.
+- **AES-256 block cipher** for internal primitive use
+- **AES-256-CTR mode**
+- **AES-256-GCM (AEAD)**
+- **Secure wipe and OS-backed random utilities**
 
----
+The goal is to provide a small, reusable crypto core for applications that need modern symmetric encryption without a large dependency stack.
 
 ## Features
 
-- **AES-256 Block Cipher**  
-  Full key schedule + 14-round encryption.
+- **AES-256-GCM AEAD**
+  Authenticated encryption with associated data for confidentiality and integrity.
+- **AES-256-CTR**
+  Stream-style encryption built on the same AES-256 core.
+- **Secure random bytes**
+  Uses platform entropy sources such as `getrandom()`, `/dev/urandom`, or Windows CNG.
+- **Secure memory wipe**
+  Best-effort clearing of sensitive buffers.
+- **No external dependencies**
+  Pure C11 with a small CMake build.
+- **Self-tests**
+  Includes AES core, CTR, and GCM tests, including a NIST GCM known-answer vector.
 
-- **AES-256-CTR Stream Encryption**  
-  Fast, parallelizable stream cipher mode.
+## Project Layout
 
-- **AES-256-GCM (AEAD)**  
-  Authenticated encryption ensuring both confidentiality and integrity.
-
-- **Secure Memory Wipe**  
-  Constant-time memory clearing.
-
-- **Cryptographically Secure Random Bytes**  
-  Uses OS entropy sources (`/dev/urandom`, `getrandom()`, or Windows CryptoAPI).
-
-- **Zero Dependencies**  
-  Pure ANSI C11.
-
-- **Self-Tests Included**  
-  KATs (Known Answer Tests) for AES-256 and AES-GCM.
-
----
-
-## Directory Structure
-
-```bash
+```text
 include/
-zycrypt.h # Unified public API header
-zycrypt_core.h # Errors, wipe, random
-zycrypt_aes_gcm.h # Public AES-GCM AEAD API
-zycrypt_version.h # Version info
+  zycrypt.h
+  zycrypt_aes_gcm.h
+  zycrypt_core.h
+  zycrypt_version.h
 
 src/
-core/
-zyc_random.c
-zyc_wipe.c
-zyc_util.c
-
-internal/              # Internal (private) crypto primitives
-    zyc_aes_core.c / .h
-    zyc_aes_ctr.c  / .h
-    zyc_gcm.c      / .h
-
-aead/
-    zyc_aes256_gcm.c  # High-level AES-GCM implementation
-
-zycrypt.c             # Version, initialization (future)
-
+  aead/
+    zyc_aes256_gcm.c
+  core/
+    zyc_random.c
+    zyc_util.c
+    zyc_wipe.c
+  internal/
+    zyc_aes_core.c
+    zyc_aes_core.h
+    zyc_aes_ctr.c
+    zyc_aes_ctr.h
+    zyc_gcm.c
+    zyc_gcm.h
 
 tests/
-test_aes_core.c
-test_aes_ctr.c
-test_aes_gcm.c
-test_basic.c
+  test_aes_core.c
+  test_aes_ctr.c
+  test_aes_gcm.c
 ```
 
----
+## Build
 
-## Building ZyCrypt
-
-ZyCrypt uses CMake.
-
-```bash
-mkdir build && cd build
-cmake ..
-make -j4
-
-
-Running tests:
-
-./test_aes_core
-./test_aes_gcm
-
-
-Expected output:
-
-AES-256 block test PASSED.
-AES-256-GCM self-test PASSED.
-Tag tampering test PASSED.
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-Usage Example (AES-256-GCM)
+On multi-config generators such as Visual Studio:
 
-```bash
+```powershell
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+## Usage
+
+```c
 #include "zycrypt.h"
 
 uint8_t key[32] = {0};
 uint8_t nonce[12] = {0};
-
-const char *msg = "Hello from ZyCrypt!";
-size_t msg_len = strlen(msg);
+const uint8_t msg[] = "Hello from ZyCrypt!";
+size_t msg_len = sizeof(msg) - 1;
 
 uint8_t ciphertext[256];
-uint8_t decrypted[256];
+uint8_t plaintext[256];
 uint8_t tag[16];
 
-/* Encrypt */
-zyc_aes256_gcm_encrypt(
+int rc = zyc_aes256_gcm_encrypt(
     key,
     nonce, sizeof(nonce),
-    NULL, 0,               // no AAD
-    (uint8_t*)msg, msg_len,
+    NULL, 0,
+    msg, msg_len,
     ciphertext,
     tag
 );
 
-/* Decrypt */
-int rc = zyc_aes256_gcm_decrypt(
-    key,
-    nonce, sizeof(nonce),
-    NULL, 0,
-    ciphertext, msg_len,
-    tag,
-    decrypted
-);
-
 if (rc == ZYC_OK) {
-    printf("Decrypted: %s\n", decrypted);
+    rc = zyc_aes256_gcm_decrypt(
+        key,
+        nonce, sizeof(nonce),
+        NULL, 0,
+        ciphertext, msg_len,
+        tag,
+        plaintext
+    );
 }
 ```
 
-Public API Summary
-AES-256-GCM
+## Public API
 
-```bash
+```c
 int zyc_aes256_gcm_encrypt(
     const uint8_t key[32],
     const uint8_t *nonce, size_t nonce_len,
-    const uint8_t *aad,   size_t aad_len,
+    const uint8_t *aad, size_t aad_len,
     const uint8_t *plaintext, size_t pt_len,
     uint8_t *ciphertext,
     uint8_t tag[16]
@@ -151,44 +122,34 @@ int zyc_aes256_gcm_encrypt(
 int zyc_aes256_gcm_decrypt(
     const uint8_t key[32],
     const uint8_t *nonce, size_t nonce_len,
-    const uint8_t *aad,   size_t aad_len,
+    const uint8_t *aad, size_t aad_len,
     const uint8_t *ciphertext, size_t ct_len,
     const uint8_t tag[16],
     uint8_t *plaintext
 );
 
-Core
 int  zyc_random_bytes(uint8_t *out, size_t len);
 void zyc_secure_wipe(void *ptr, size_t len);
 ```
 
-Security Notes
+## Security Notes
 
-ZyCrypt is built for real-world encryption use, but not yet formally audited.
-Recommendations:
+ZyCrypt is intended for real-world use, but it has not been formally audited.
 
-Always use random 96-bit nonces for AES-GCM.
-Never reuse the same key+nonce combination.
-For long-term secure storage, pair with:
-Key derivation (PBKDF2, Argon2, scrypt)
-HMAC-based key splitting if needed.
+- Use a unique nonce for every AES-GCM encryption under the same key.
+- Prefer 96-bit nonces for AES-GCM.
+- Treat `ZYC_ERR_AUTH` as an integrity failure and discard the message.
+- For password-based encryption, derive keys first with Argon2, scrypt, or PBKDF2.
 
-License
+## Packaging
 
-ZyCrypt is released under the Apache License 2.0, suitable for commercial and open-source projects.
+The CMake build installs the static library and public headers. Before publishing the repository, add a top-level `LICENSE` file that matches the intended Apache-2.0 release.
 
-Roadmap
+## Roadmap
 
- AES-128/192 support
- XChaCha20-Poly1305 module
- SHA-256 / SHA-512
- HKDF + PBKDF2
- Ed25519 signatures
- WASM build
- Hardware acceleration backend (AES-NI)
-
-Author
-
-Zubair Labs / ZyroByte
-High-performance security software and AI systems.
-GitHub: https://github.com/zubairlabs
+- AES-128/192 support
+- XChaCha20-Poly1305
+- HKDF and PBKDF2
+- SHA-256 / SHA-512
+- Hardware acceleration backends such as AES-NI
+- WASM build support

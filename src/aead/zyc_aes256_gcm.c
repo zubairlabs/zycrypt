@@ -40,7 +40,10 @@ int zyc_aes256_gcm_encrypt(
     uint8_t *ciphertext,
     uint8_t tag[16]
 ) {
-    if (!key || !nonce || (!ciphertext && pt_len > 0) || !tag) {
+    if (!key || !nonce || !tag ||
+        (!aad && aad_len > 0) ||
+        (!plaintext && pt_len > 0) ||
+        (!ciphertext && pt_len > 0)) {
         return ZYC_ERR_ARG;
     }
 
@@ -94,6 +97,13 @@ int zyc_aes256_gcm_encrypt(
         tag[i] = (uint8_t)(E_J0[i] ^ S[i]);
     }
 
+    zyc_secure_wipe(&aes, sizeof(aes));
+    zyc_secure_wipe(H, sizeof(H));
+    zyc_secure_wipe(J0, sizeof(J0));
+    zyc_secure_wipe(ctr, sizeof(ctr));
+    zyc_secure_wipe(S, sizeof(S));
+    zyc_secure_wipe(E_J0, sizeof(E_J0));
+
     return ZYC_OK;
 }
 
@@ -105,7 +115,10 @@ int zyc_aes256_gcm_decrypt(
     const uint8_t tag[16],
     uint8_t *plaintext
 ) {
-    if (!key || !nonce || (!ciphertext && ct_len > 0) || !tag || (!plaintext && ct_len > 0)) {
+    if (!key || !nonce || !tag ||
+        (!aad && aad_len > 0) ||
+        (!ciphertext && ct_len > 0) ||
+        (!plaintext && ct_len > 0)) {
         return ZYC_ERR_ARG;
     }
 
@@ -147,6 +160,12 @@ int zyc_aes256_gcm_decrypt(
 
     if (!ct_eq16(expected_tag, tag)) {
         /* Authentication failed; do not decrypt into caller buffer */
+        zyc_secure_wipe(&aes, sizeof(aes));
+        zyc_secure_wipe(H, sizeof(H));
+        zyc_secure_wipe(J0, sizeof(J0));
+        zyc_secure_wipe(S, sizeof(S));
+        zyc_secure_wipe(E_J0, sizeof(E_J0));
+        zyc_secure_wipe(expected_tag, sizeof(expected_tag));
         return ZYC_ERR_AUTH;
     }
 
@@ -158,10 +177,26 @@ int zyc_aes256_gcm_decrypt(
     if (ct_len > 0) {
         zyc_aes256_ctr_ctx ctr_ctx;
         if (zyc_aes256_ctr_init(&ctr_ctx, key, ctr) != 0) {
+            zyc_secure_wipe(&aes, sizeof(aes));
+            zyc_secure_wipe(H, sizeof(H));
+            zyc_secure_wipe(J0, sizeof(J0));
+            zyc_secure_wipe(S, sizeof(S));
+            zyc_secure_wipe(E_J0, sizeof(E_J0));
+            zyc_secure_wipe(expected_tag, sizeof(expected_tag));
+            zyc_secure_wipe(ctr, sizeof(ctr));
             return ZYC_ERR_ARG;
         }
         zyc_aes256_ctr_crypt(&ctr_ctx, ciphertext, plaintext, ct_len);
+        zyc_secure_wipe(&ctr_ctx, sizeof(ctr_ctx));
     }
+
+    zyc_secure_wipe(&aes, sizeof(aes));
+    zyc_secure_wipe(H, sizeof(H));
+    zyc_secure_wipe(J0, sizeof(J0));
+    zyc_secure_wipe(S, sizeof(S));
+    zyc_secure_wipe(E_J0, sizeof(E_J0));
+    zyc_secure_wipe(expected_tag, sizeof(expected_tag));
+    zyc_secure_wipe(ctr, sizeof(ctr));
 
     return ZYC_OK;
 }

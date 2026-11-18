@@ -5,8 +5,6 @@ static void xor_block(uint8_t dst[16], const uint8_t src[16]) {
     for (int i = 0; i < 16; i++) dst[i] ^= src[i];
 }
 
-static uint8_t gf_mul_table[256] = { /* omitted */ };
-
 static void galois_mul(const uint8_t X[16],
                        const uint8_t Y[16],
                        uint8_t out[16]) {
@@ -66,23 +64,24 @@ void zyc_gcm_ghash(const uint8_t H[16],
     uint64_t aad_bits = (uint64_t)aad_len * 8;
     uint64_t c_bits   = (uint64_t)c_len  * 8;
 
-    L[8]  = (aad_bits >> 56) & 0xFF;
-    L[9]  = (aad_bits >> 48) & 0xFF;
-    L[10] = (aad_bits >> 40) & 0xFF;
-    L[11] = (aad_bits >> 32) & 0xFF;
-    L[12] = (aad_bits >> 24) & 0xFF;
-    L[13] = (aad_bits >> 16) & 0xFF;
-    L[14] = (aad_bits >> 8 ) & 0xFF;
-    L[15] = (aad_bits      ) & 0xFF;
+    /* SP 800-38D encodes len(A) || len(C), both as 64-bit big-endian. */
+    L[0]  = (aad_bits >> 56) & 0xFF;
+    L[1]  = (aad_bits >> 48) & 0xFF;
+    L[2]  = (aad_bits >> 40) & 0xFF;
+    L[3]  = (aad_bits >> 32) & 0xFF;
+    L[4]  = (aad_bits >> 24) & 0xFF;
+    L[5]  = (aad_bits >> 16) & 0xFF;
+    L[6]  = (aad_bits >> 8 ) & 0xFF;
+    L[7]  = (aad_bits      ) & 0xFF;
 
-    L[0]  = (c_bits >> 56) & 0xFF;
-    L[1]  = (c_bits >> 48) & 0xFF;
-    L[2]  = (c_bits >> 40) & 0xFF;
-    L[3]  = (c_bits >> 32) & 0xFF;
-    L[4]  = (c_bits >> 24) & 0xFF;
-    L[5]  = (c_bits >> 16) & 0xFF;
-    L[6]  = (c_bits >> 8 ) & 0xFF;
-    L[7]  = (c_bits      ) & 0xFF;
+    L[8]  = (c_bits >> 56) & 0xFF;
+    L[9]  = (c_bits >> 48) & 0xFF;
+    L[10] = (c_bits >> 40) & 0xFF;
+    L[11] = (c_bits >> 32) & 0xFF;
+    L[12] = (c_bits >> 24) & 0xFF;
+    L[13] = (c_bits >> 16) & 0xFF;
+    L[14] = (c_bits >> 8 ) & 0xFF;
+    L[15] = (c_bits      ) & 0xFF;
 
     xor_block(Y, L);
     galois_mul(Y, H, Y);
